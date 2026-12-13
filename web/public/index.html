@@ -211,13 +211,14 @@
 
   var jstFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone:"Asia/Tokyo", year:"numeric", month:"numeric", day:"numeric",
-    hour:"numeric", minute:"numeric", second:"numeric", hourCycle:"h23"
+    hour:"numeric", minute:"numeric", second:"numeric", hour12:false
   });
 
   function jstDateParts(){
     var p = jstFormatter.formatToParts(new Date());
     var o = {};
     p.forEach(function(x){ o[x.type] = parseInt(x.value, 10); });
+    o.hour = o.hour % 24;
     return o;
   }
 

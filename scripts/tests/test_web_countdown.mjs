@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const html = readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8");
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
-function countdown(instant) {
+function countdown(instant, legacyClock = false) {
   const nodes = new Map();
   const element = id => {
     if (!nodes.has(id)) nodes.set(id, { style: {}, querySelector: element });
@@ -21,8 +21,9 @@ function countdown(instant) {
     },
     Intl: {
       DateTimeFormat: class extends Intl.DateTimeFormat {
-        constructor(...args) {
-          super(...args);
+        constructor(locale, options) {
+          if (legacyClock) delete options.hourCycle;
+          super(locale, options);
           formatters += 1;
         }
       },
@@ -68,4 +69,11 @@ test("the clock reuses its JST formatter while the displayed time advances", () 
   for (let i = 0; i < 60; i += 1) view.tick();
   assert.match(view.element("caption").innerHTML, /00時間 00分 01秒/);
   assert.equal(view.formatters(), 1);
+});
+
+test("the afternoon countdown stays in 24-hour time when hourCycle is unsupported", () => {
+  const afternoon = countdown("2027-03-07T04:00:00Z", true);
+  assert.match(afternoon.element("caption").innerHTML, /11時間 00分 00秒/);
+  const midnight = countdown("2027-03-06T15:00:01Z", true);
+  assert.match(midnight.element("caption").innerHTML, /23時間 59分 59秒/);
 });

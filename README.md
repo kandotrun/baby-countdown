@@ -61,7 +61,8 @@ npx wrangler deploy --config wrangler.jsonc
 ## CIの安全境界
 
 - `ios`: 保護された`main`へのpushだけをメンテナー管理のself-hosted macOS runnerでビルド・テストします。runnerの実機名や所有者情報は公開設定に含めません。
-- 外部Pull Requestや任意の作業ブランチからActions、self-hosted runner、secretsは起動しません。メンテナーが静的検証後に取り込み、`main`上でフルiOSテストを実行します。
+- 所有者本人がこのリポジトリ内で`main`宛てに作成・更新したPRに限り、GitHubのmacOS環境でiOSアプリをビルドし、シミュレーターでテストします。権限はリポジトリの読み取りだけです。シークレットは使いません。
+- 外部のPRや、PRを伴わない作業ブランチへのpushでは、iOSのビルドとテストを実行しません。メンテナー管理のランナーは引き続き`main`へのpushだけを対象にします。
 - `pull_request_target`は使用しません。
 
 ## プライバシー

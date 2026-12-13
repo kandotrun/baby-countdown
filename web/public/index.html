@@ -209,22 +209,22 @@
   var GEST = 280;                                  // 標準妊娠期間
   var LMP_UTC = DUE_UTC - GEST * 86400000;        // 妊娠週数の基準日
 
-  var DAY_NAMES = ["日","月","火","水","木","金","土"];
+  var jstFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone:"Asia/Tokyo", year:"numeric", month:"numeric", day:"numeric",
+    hour:"numeric", minute:"numeric", second:"numeric", hour12:false
+  });
 
   function jstDateParts(){
-    var p = new Intl.DateTimeFormat("en-US", {
-      timeZone:"Asia/Tokyo", year:"numeric", month:"numeric", day:"numeric",
-      hour:"numeric", minute:"numeric", second:"numeric", hour12:false
-    }).formatToParts(new Date());
+    var p = jstFormatter.formatToParts(new Date());
     var o = {};
     p.forEach(function(x){ o[x.type] = parseInt(x.value, 10); });
+    o.hour = o.hour % 24;
     return o;
   }
 
   function pad(n){ return String(n).padStart(2,"0"); }
 
   function render(){
-    var now = new Date();
     var jp = jstDateParts();
     var todayMid = Date.UTC(jp.year, jp.month - 1, jp.day);
     var daysUntil = Math.round((DUE_UTC - todayMid) / 86400000);

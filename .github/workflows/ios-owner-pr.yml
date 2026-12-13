@@ -1,0 +1,89 @@
+name: iOS owner pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-owner-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  owner-check:
+    if: >-
+      github.repository == 'kandotrun/baby-countdown' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    name: >-
+      ${{ github.repository == 'kandotrun/baby-countdown' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.user.login == github.repository_owner &&
+          github.actor == github.repository_owner &&
+          github.triggering_actor == github.repository_owner &&
+          'build-and-test' || 'outside-owner-scope' }}
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up the hosted Xcode toolchain
+        run: |
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          xcodebuild -version
+      - name: Verify the web countdown
+        run: node --test scripts/tests/test_web_countdown.mjs
+      - name: Verify widget-only contract
+        run: python3 scripts/tests/test_widget_only_contract.py
+      - name: Verify public-release contract
+        run: python3 scripts/tests/test_public_release_contract.py
+      - name: Verify XcodeGen
+        run: |
+          command -v xcodegen
+          xcodegen --version
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Select iOS simulator
+        id: simulator
+        run: |
+          RUNTIME_ID=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; payload=json.load(sys.stdin); print(next(runtime["identifier"] for runtime in payload["runtimes"] if runtime.get("isAvailable") and runtime["name"] == "iOS 26.5"))')
+          DEVICE_ID=$(xcrun simctl create \
+            "BabyCountdown CI $GITHUB_RUN_ID" \
+            com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro \
+            "$RUNTIME_ID")
+          echo "id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcodebuild -version
+      - name: Build and test
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project BabyCountdown.xcodeproj \
+            -scheme BabyCountdown \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' \
+            -derivedDataPath DerivedData \
+            -parallel-testing-enabled NO \
+            -maximum-concurrent-test-simulator-destinations 1 \
+            -jobs 1 \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee xcodebuild.log
+      - name: Delete CI simulator
+        if: always() && steps.simulator.outputs.id != ''
+        run: |
+          xcrun simctl shutdown '${{ steps.simulator.outputs.id }}' || true
+          xcrun simctl delete '${{ steps.simulator.outputs.id }}' || true

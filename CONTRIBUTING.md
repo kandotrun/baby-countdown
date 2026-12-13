@@ -30,4 +30,6 @@ xcodebuild test \
 - UI変更ではVoiceOver、Dynamic Type、コントラストを考慮する
 - 実行したテストをPR本文に記載する
 
-外部Pull Requestや任意の作業ブランチからActionsやself-hosted runnerは起動しません。静的検証後、メンテナーが`main`へ取り込み、フルiOSテストを実行します。
+所有者本人がこのリポジトリ内で`main`宛てに作成・更新したPRに限り、GitHubのmacOS環境でiOSアプリをビルドし、シミュレーターでテストします。権限はリポジトリの読み取りだけです。シークレットは使いません。
+
+外部のPRや、PRを伴わない作業ブランチへのpushでは、iOSのビルドとテストを実行しません。メンテナー管理のランナーは引き続き`main`へのpushだけを対象にします。

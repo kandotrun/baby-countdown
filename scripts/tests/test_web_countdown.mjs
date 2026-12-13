@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+
+const html = readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8");
+const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+
+function countdown(instant) {
+  const nodes = new Map();
+  const element = id => {
+    if (!nodes.has(id)) nodes.set(id, { style: {}, querySelector: element });
+    return nodes.get(id);
+  };
+  let now = Date.parse(instant);
+  let formatters = 0;
+  let render;
+  runInNewContext(source, {
+    Date: class extends Date {
+      constructor() { super(now); }
+    },
+    Intl: {
+      DateTimeFormat: class extends Intl.DateTimeFormat {
+        constructor(...args) {
+          super(...args);
+          formatters += 1;
+        }
+      },
+    },
+    document: { getElementById: element },
+    setInterval(callback, interval) {
+      assert.equal(interval, 1000);
+      render = callback;
+    },
+  });
+  return {
+    element,
+    formatters: () => formatters,
+    tick() { now += 1000; render(); },
+  };
+}
+
+test("the web demo matches the iOS reference on August 3 in Tokyo", () => {
+  const { element } = countdown("2026-08-02T15:00:00Z");
+  assert.equal(String(element("days").textContent), "217");
+  assert.match(element("weeks").innerHTML, /^9週0日 /);
+  assert.match(element("elapsed").innerHTML, /^63日目 /);
+  assert.equal(element("pct").textContent, "22%");
+});
+
+test("the last second, due day and first overdue day roll over at midnight JST", () => {
+  const before = countdown("2027-03-07T14:59:59Z");
+  assert.equal(String(before.element("days").textContent), "1");
+  assert.match(before.element("caption").innerHTML, /00時間 00分 01秒/);
+  before.tick();
+  assert.equal(before.element("days").textContent, "0");
+  assert.match(before.element("caption").innerHTML, /今日が予定日/);
+  const due = countdown("2027-03-08T14:59:59Z");
+  assert.equal(due.element("days").textContent, "0");
+  due.tick();
+  assert.equal(String(due.element("days").textContent), "1");
+  assert.equal(due.element(".unit").textContent, "日目");
+  assert.equal(due.element("pct").textContent, "100%");
+});
+
+test("the clock reuses its JST formatter while the displayed time advances", () => {
+  const view = countdown("2027-03-07T14:58:59Z");
+  for (let i = 0; i < 60; i += 1) view.tick();
+  assert.match(view.element("caption").innerHTML, /00時間 00分 01秒/);
+  assert.equal(view.formatters(), 1);
+});

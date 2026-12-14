@@ -3,8 +3,28 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-const html = readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8");
-const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function countdownScript(html) {
+  const lines = html.split("\n");
+  const markers = lines.map(line => line.trim());
+  const start = markers.indexOf("<script>");
+  const end = markers.indexOf("</script>");
+  assert.ok(start >= 0 && end > start, "Expected a countdown script on its own lines in web/public/index.html");
+  assert.ok(start === markers.lastIndexOf("<script>") && end === markers.lastIndexOf("</script>"),
+    "Expected only one countdown script in web/public/index.html");
+  const script = lines.slice(start + 1, end).join("\n");
+  assert.ok(script.trim(), "The countdown script in web/public/index.html is empty");
+  return script;
+}
+
+const source = countdownScript(readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8"));
+
+test("the demo fixture must contain a single nonempty countdown script", () => {
+  const block = "<script>\nrender();\n</script>";
+  assert.equal(countdownScript(block), "render();");
+  assert.throws(() => countdownScript("<script>\nrender();"), /own lines/);
+  assert.throws(() => countdownScript(block + "\n" + block), /only one/);
+  assert.throws(() => countdownScript("<script>\n  \n</script>"), /empty/);
+});
 
 function countdown(instant, legacyClock = false) {
   const nodes = new Map();

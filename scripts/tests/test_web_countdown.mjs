@@ -97,3 +97,14 @@ test("the afternoon countdown stays in 24-hour time when hourCycle is unsupporte
   const midnight = countdown("2027-03-06T15:00:01Z", true);
   assert.match(midnight.element("caption").innerHTML, /23時間 59分 59秒/);
 });
+
+test("progress stays at zero until the first day starts in Tokyo", () => {
+  const view = countdown("2026-05-31T14:59:59Z");
+  assert.equal(view.element("weeks").textContent, "—");
+  assert.equal(view.element("pct").textContent, "0%");
+  assert.equal(view.element("fill").style.width, "0%");
+  view.tick();
+  assert.match(view.element("weeks").innerHTML, /^0週0日 /);
+  assert.equal(String(view.element("days").textContent), "280");
+  assert.equal(view.element("pct").textContent, "0%");
+});

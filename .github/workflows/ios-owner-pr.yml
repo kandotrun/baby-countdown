@@ -44,7 +44,9 @@ jobs:
           fi
           xcodebuild -version
       - name: Verify the web countdown
-        run: node --test scripts/tests/test_web_countdown.mjs
+        run: |
+          node --test scripts/tests/test_web_countdown.mjs
+          node --test scripts/tests/test_web_accessibility_and_milestones.mjs
       - name: Verify widget-only contract
         run: python3 scripts/tests/test_widget_only_contract.py
       - name: Verify public-release contract

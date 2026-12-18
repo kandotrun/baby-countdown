@@ -14,7 +14,7 @@ function extractInlineScript(sourceHtml) {
   return lines.slice(start + 1, end).join("\n");
 }
 
-function renderAt(instant) {
+function elementsAt(instant) {
   const nodes = new Map();
   const element = id => {
     if (!nodes.has(id)) nodes.set(id, { style: {}, querySelector: element });
@@ -29,6 +29,11 @@ function renderAt(instant) {
     document: { getElementById: element },
     setInterval() {},
   });
+  return element;
+}
+
+function renderAt(instant) {
+  const element = elementsAt(instant);
   return id => element(id).className;
 }
 
@@ -58,4 +63,19 @@ test("timeline highlights each milestone and switches to birth on and after the 
 
   const overdue = renderAt("2027-03-08T15:00:00Z");
   assert.deepEqual([overdue("t1"), overdue("t2"), overdue("t3"), overdue("t4")], ["", "", "", "on"]);
+});
+
+test("progress reaches 100% at Tokyo midnight and stays capped past the due date", () => {
+  const before = elementsAt("2027-03-07T14:59:59Z");
+  assert.equal(before("pct").textContent, "99%");
+  assert.equal(String(before("days").textContent), "1");
+
+  for (const [time, days] of [["2027-03-07T15:00:00Z", "0"], ["2027-03-09T15:00:00Z", 2]]) {
+    const view = elementsAt(time);
+    assert.equal(String(view("days").textContent), String(days));
+    assert.equal(view("pct").textContent, "100%");
+    assert.equal(view("fill").style.width, "100%");
+    assert.equal(view("dot").style.left, "100%");
+    assert.equal(view("ring").style.strokeDashoffset, "0");
+  }
 });

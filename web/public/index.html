@@ -156,10 +156,15 @@
     70%{box-shadow:0 0 0 16px rgba(217,118,74,0)}
     100%{box-shadow:0 0 0 0 rgba(217,118,74,0)}
   }
+
+  @media (prefers-reduced-motion: reduce){
+    .eyebrow,.due-date,.big,.caption,.heartbeat,.panel,.timeline,footer{animation:none}
+    .ring-fg,.bar .fill,.bar .dot{transition:none}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <div class="eyebrow">Baby Countdown</div>
   <div class="due-date">予定日 <b>2027.3.8</b>（月）</div>
 
@@ -172,7 +177,7 @@
 
   <div class="panel">
     <div class="ringbox">
-      <svg width="172" height="172" viewBox="0 0 172 172">
+      <svg width="172" height="172" viewBox="0 0 172 172" aria-hidden="true">
         <circle class="ring-track" cx="86" cy="86" r="76" fill="none" stroke-width="10"/>
         <circle class="ring-fg" id="ring" cx="86" cy="86" r="76" fill="none" stroke-width="10"
                 stroke-dasharray="477.5" stroke-dashoffset="477.5"/>
@@ -196,10 +201,10 @@
       <div class="dot" id="dot"></div>
     </div>
     <div class="tl-labels">
-      <span id="t1">初期</span><span id="t2">中期</span><span id="t3">後期</span><span>誕生</span>
+      <span id="t1">初期</span><span id="t2">中期</span><span id="t3">後期</span><span id="t4">誕生</span>
     </div>
   </div>
-</div>
+</main>
 
 <footer>すくすく、育ってますように。</footer>
 
@@ -287,7 +292,8 @@
     var w2 = elapsed >= 0 ? Math.floor(elapsed / 7) : -1;
     document.getElementById("t1").className = (w2 >= 0 && w2 < 14) ? "on" : "";
     document.getElementById("t2").className = (w2 >= 14 && w2 < 28) ? "on" : "";
-    document.getElementById("t3").className = (w2 >= 28) ? "on" : "";
+    document.getElementById("t3").className = (w2 >= 28 && daysUntil > 0) ? "on" : "";
+    document.getElementById("t4").className = (daysUntil <= 0) ? "on" : "";
   }
 
   render();

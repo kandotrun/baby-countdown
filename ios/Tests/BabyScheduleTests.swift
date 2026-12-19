@@ -79,13 +79,20 @@ final class BabyScheduleTests: XCTestCase {
 
     func testTrimesterBoundaries() {
         let schedule = BabySchedule(dueDate: date(2027, 3, 8))
-        // 13週6日 → 初期 / 14週0日 → 中期 / 27週6日 → 中期 / 28週0日 → 後期
-        let w13 = schedule.snapshot(at: date(2026, 9, 5), calendar: calendar)   // 96日 = 13週5日付近
-        let w14 = date(2026, 9, 8)                                              // 99日 = 14週1日
-        let s14 = schedule.snapshot(at: w14, calendar: calendar)
-        let s28 = schedule.snapshot(at: date(2026, 12, 14), calendar: calendar) // 196日 = 28週0日
-        XCTAssertEqual(w13.trimester, .first)
-        XCTAssertEqual(s14.trimester, .second)
-        XCTAssertEqual(s28.trimester, .third)
+        for (month, day, week, previous, next) in [
+            (9, 7, 14, BabySchedule.Trimester.first, BabySchedule.Trimester.second),
+            (12, 14, 28, .second, .third)
+        ] {
+            let midnight = date(2026, month, day)
+            let before = schedule.snapshot(at: midnight.addingTimeInterval(-1), calendar: calendar)
+            let after = schedule.snapshot(at: midnight, calendar: calendar)
+
+            XCTAssertEqual(before.weeks, week - 1)
+            XCTAssertEqual(before.weekRemainder, 6)
+            XCTAssertEqual(before.trimester, previous)
+            XCTAssertEqual(after.weeks, week)
+            XCTAssertEqual(after.weekRemainder, 0)
+            XCTAssertEqual(after.trimester, next)
+        }
     }
 }

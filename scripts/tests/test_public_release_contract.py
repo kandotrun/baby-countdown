@@ -201,6 +201,7 @@ assert isinstance(owner_job, dict), "owner PR CIに owner-check ジョブがあ�
 owner_run_commands = _active_run_commands(owner_job.get("steps") or [])
 for required_cmd in (
     "node --test scripts/tests/test_web_countdown.mjs",
+    "node --test scripts/tests/test_web_accessibility_and_milestones.mjs",
     "python3 scripts/tests/test_widget_only_contract.py",
     "python3 scripts/tests/test_public_release_contract.py",
 ):

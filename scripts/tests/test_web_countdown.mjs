@@ -69,6 +69,25 @@ test("the web demo matches the iOS reference on August 3 in Tokyo", () => {
   assert.equal(element("pct").textContent, "22%");
 });
 
+test("a live Tokyo midnight tick advances the week and trimester together", () => {
+  for (const [instant, week, previous, next] of [
+    ["2026-09-06T14:59:59Z", 14, "妊娠初期", "妊娠中期"],
+    ["2026-12-13T14:59:59Z", 28, "妊娠中期", "妊娠後期"],
+  ]) {
+    const view = countdown(instant);
+    const check = (weeks, remainder, trimester) => {
+      const elapsed = weeks * 7 + remainder;
+      assert.ok(view.element("weeks").innerHTML.startsWith(`${weeks}週${remainder}日 `));
+      assert.ok(view.element("elapsed").innerHTML.startsWith(`${elapsed}日目 `));
+      assert.equal(String(view.element("days").textContent), String(280 - elapsed));
+      assert.equal(view.element("trimester").textContent, trimester);
+    };
+    check(week - 1, 6, previous);
+    view.tick();
+    check(week, 0, next);
+  }
+});
+
 test("the last second, due day and first overdue day roll over at midnight JST", () => {
   const before = countdown("2027-03-07T14:59:59Z");
   assert.equal(String(before.element("days").textContent), "1");

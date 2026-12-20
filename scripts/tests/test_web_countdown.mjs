@@ -3,8 +3,28 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-const html = readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8");
-const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+function countdownScript(html) {
+  const lines = html.split("\n");
+  const markers = lines.map(line => line.trim());
+  const start = markers.indexOf("<script>");
+  const end = markers.indexOf("</script>");
+  assert.ok(start >= 0 && end > start, "Expected a countdown script on its own lines in web/public/index.html");
+  assert.ok(start === markers.lastIndexOf("<script>") && end === markers.lastIndexOf("</script>"),
+    "Expected only one countdown script in web/public/index.html");
+  const script = lines.slice(start + 1, end).join("\n");
+  assert.ok(script.trim(), "The countdown script in web/public/index.html is empty");
+  return script;
+}
+
+const source = countdownScript(readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8"));
+
+test("the demo fixture must contain a single nonempty countdown script", () => {
+  const block = "<script>\nrender();\n</script>";
+  assert.equal(countdownScript(block), "render();");
+  assert.throws(() => countdownScript("<script>\nrender();"), /own lines/);
+  assert.throws(() => countdownScript(block + "\n" + block), /only one/);
+  assert.throws(() => countdownScript("<script>\n  \n</script>"), /empty/);
+});
 
 function countdown(instant, legacyClock = false) {
   const nodes = new Map();
@@ -49,6 +69,25 @@ test("the web demo matches the iOS reference on August 3 in Tokyo", () => {
   assert.equal(element("pct").textContent, "22%");
 });
 
+test("a live Tokyo midnight tick advances the week and trimester together", () => {
+  for (const [instant, week, previous, next] of [
+    ["2026-09-06T14:59:59Z", 14, "妊娠初期", "妊娠中期"],
+    ["2026-12-13T14:59:59Z", 28, "妊娠中期", "妊娠後期"],
+  ]) {
+    const view = countdown(instant);
+    const check = (weeks, remainder, trimester) => {
+      const elapsed = weeks * 7 + remainder;
+      assert.ok(view.element("weeks").innerHTML.startsWith(`${weeks}週${remainder}日 `));
+      assert.ok(view.element("elapsed").innerHTML.startsWith(`${elapsed}日目 `));
+      assert.equal(String(view.element("days").textContent), String(280 - elapsed));
+      assert.equal(view.element("trimester").textContent, trimester);
+    };
+    check(week - 1, 6, previous);
+    view.tick();
+    check(week, 0, next);
+  }
+});
+
 test("the last second, due day and first overdue day roll over at midnight JST", () => {
   const before = countdown("2027-03-07T14:59:59Z");
   assert.equal(String(before.element("days").textContent), "1");
@@ -76,4 +115,15 @@ test("the afternoon countdown stays in 24-hour time when hourCycle is unsupporte
   assert.match(afternoon.element("caption").innerHTML, /11時間 00分 00秒/);
   const midnight = countdown("2027-03-06T15:00:01Z", true);
   assert.match(midnight.element("caption").innerHTML, /23時間 59分 59秒/);
+});
+
+test("progress stays at zero until the first day starts in Tokyo", () => {
+  const view = countdown("2026-05-31T14:59:59Z");
+  assert.equal(view.element("weeks").textContent, "—");
+  assert.equal(view.element("pct").textContent, "0%");
+  assert.equal(view.element("fill").style.width, "0%");
+  view.tick();
+  assert.match(view.element("weeks").innerHTML, /^0週0日 /);
+  assert.equal(String(view.element("days").textContent), "280");
+  assert.equal(view.element("pct").textContent, "0%");
 });

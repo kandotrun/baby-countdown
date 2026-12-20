@@ -4,6 +4,18 @@ IssueやPull Requestを歓迎します。変更は小さく、目的を明確に
 
 ## 開発
 
+公開契約テストには Python 3.9 以上と Git に加え、YAML の解析に PyYAML を使います。
+PyYAML がない場合は Ruby の標準ライブラリ（YAML・JSON）を使います。
+PyYAML を仮想環境に導入するには、リポジトリのルートで次を実行してください。
+
+```bash
+python3 -m venv ../baby-countdown-venv
+source ../baby-countdown-venv/bin/activate
+python3 -m pip install -r scripts/tests/requirements.txt
+```
+
+契約テストは次のコマンドで実行します。
+
 ```bash
 python3 scripts/tests/test_widget_only_contract.py
 python3 scripts/tests/test_public_release_contract.py

@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import re
+import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,14 +51,168 @@ assert not re.search(r"self-hosted runner（[^）]*(?:Mac|macOS)[^）]*）", pub
 for phrase in ("## プライバシー", "外部送信", "wrangler.example.jsonc", "非公式"):
     assert phrase in readme, f"READMEに公開時の説明が不足しています: {phrase}"
 
-ios_workflow = (ROOT / ".github/workflows/ios.yml").read_text()
-for phrase in ("push:", "branches: [main]", "self-hosted", "permissions:", "contents: read", "persist-credentials: false", "python3 scripts/tests/test_public_release_contract.py"):
-    assert phrase in ios_workflow, f"trusted iOS CIの設定不足: {phrase}"
-for forbidden in ('branches: ["**"]', "pull_request:", "pull_request_target:", "secrets."):
-    assert forbidden not in ios_workflow, f"外部PRからtrusted CIを起動しないでください: {forbidden}"
+def _load_yaml(text: str) -> dict:
+    try:
+        import yaml  # type: ignore[import-not-found]
+    except ImportError:
+        if not shutil.which("ruby"):
+            raise SystemExit("YAML解析には PyYAML または Ruby が必要です。CONTRIBUTING.md を参照してください。")
+        loaded = subprocess.check_output(
+            ["ruby", "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.safe_load($stdin.read, aliases: true))"],
+            input=text,
+            text=True,
+        )
+        data = json.loads(loaded)
+    else:
+        data = yaml.safe_load(text)
+    assert isinstance(data, dict), "ワークフローYAMLのルートはマッピングである必要があります"
+    return data
 
-for line in ios_workflow.splitlines():
-    if "uses:" in line:
-        assert re.search(r"uses:\s+[^@]+@[0-9a-f]{40}(?:\s|$)", line), f"Actionを完全SHAで固定してください: {line.strip()}"
+
+def _workflow_triggers(data: dict) -> object:
+    for key in ("on", True, "true"):
+        if key in data:
+            return data[key]
+    return None
+
+
+def _assert_read_only_permissions(permissions: object, label: str, *, require_contents_read: bool = False) -> None:
+    assert isinstance(permissions, dict) and permissions, f"{label} の permissions は明示的な読み取り専用マッピングにしてください: {permissions!r}"
+    for scope, level in permissions.items():
+        assert isinstance(level, str) and level in {"read", "none"}, (
+            f"{label} に不要な権限 {scope}: {level!r} を付与しないでください"
+        )
+    if require_contents_read:
+        assert permissions.get("contents") == "read", f"{label} で contents: read を指定してください"
+
+
+def _iter_strings(node: object):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from _iter_strings(key)
+            yield from _iter_strings(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _iter_strings(item)
+
+
+def _require_test_steps(job: dict, *expected: str) -> None:
+    assert not job.get("continue-on-error"), "契約テストの失敗を無視しないでください"
+    commands = []
+    for step in job.get("steps", []):
+        if "if" in step or step.get("continue-on-error") or "shell" in step:
+            continue
+        lines = [line.strip() for line in step.get("run", "").splitlines()
+                 if line.strip() and not line.lstrip().startswith("#")]
+        if lines and all(line in expected for line in lines):
+            commands.extend(lines)
+    for command in expected:
+        assert command in commands, f"専用の有効なstepで実行してください: {command}"
+
+
+workflows_dir = ROOT / ".github/workflows"
+workflow_files = sorted(
+    path for path in workflows_dir.iterdir() if path.is_file() and path.suffix in {".yml", ".yaml"}
+)
+assert workflow_files, "GitHub Actions workflowがありません"
+
+SHA_PINNED_USES = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
+parsed_workflows: dict[str, dict] = {}
+
+for workflow_path in workflow_files:
+    rel = workflow_path.relative_to(ROOT).as_posix()
+    workflow = _load_yaml(workflow_path.read_text())
+    parsed_workflows[workflow_path.name] = workflow
+
+    _assert_read_only_permissions(workflow.get("permissions"), rel, require_contents_read=True)
+
+    triggers = _workflow_triggers(workflow)
+    trigger_names = set(triggers.keys()) if isinstance(triggers, dict) else ({triggers} if isinstance(triggers, str) else set(triggers or ()))
+    assert "pull_request_target" not in trigger_names, f"{rel} で pull_request_target を使わないでください"
+
+    for text_value in _iter_strings(workflow):
+        assert not re.search(r"\bsecrets\b", text_value, re.IGNORECASE), f"{rel} で secrets を参照しないでください"
+
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict) and jobs, f"{rel} に jobs が定義されていません"
+    for job_name, job in jobs.items():
+        assert isinstance(job, dict), f"{rel} の job {job_name} が不正です"
+        runner = job.get("runs-on")
+        if workflow_path.name == "ios.yml" and job_name == "build-and-test":
+            assert runner == ["self-hosted", "macOS", "ARM64", "baby-countdown-ci"], "trusted CIのrunner設定が不正です"
+        elif "uses" not in job or "runs-on" in job:
+            assert isinstance(runner, str) and re.fullmatch(
+                r"(?:macos|ubuntu|windows)-(?:latest|[0-9]+(?:[.][0-9]+)?)", runner
+            ), f"{rel} ({job_name}) はGitHubホストのrunnerを直接指定してください: {runner!r}"
+        if "permissions" in job:
+            _assert_read_only_permissions(job.get("permissions"), f"{rel} ({job_name})")
+        job_uses = job.get("uses")
+        if job_uses is not None:
+            assert isinstance(job_uses, str) and SHA_PINNED_USES.fullmatch(job_uses), (
+                f"{rel} ({job_name}) のActionを完全SHAで固定してください: {job_uses!r}"
+            )
+        for index, step in enumerate(job.get("steps") or []):
+            assert isinstance(step, dict), f"{rel} ({job_name}) step[{index}] が不正です"
+            step_uses = step.get("uses")
+            if step_uses is not None:
+                assert isinstance(step_uses, str) and SHA_PINNED_USES.fullmatch(step_uses), (
+                    f"{rel} ({job_name}) step[{index}] のActionを完全SHAで固定してください: {step_uses!r}"
+                )
+                if step_uses.split("@", 1)[0].lower() == "actions/checkout":
+                    step_with = step.get("with")
+                    assert isinstance(step_with, dict) and step_with.get("persist-credentials") is False, (
+                        f"{rel} ({job_name}) step[{index}] のcheckoutで persist-credentials: false を指定してください"
+                    )
+
+assert "ios.yml" in parsed_workflows, "trusted iOS CIワークフローがありません"
+ios_workflow = parsed_workflows["ios.yml"]
+ios_triggers = _workflow_triggers(ios_workflow)
+assert isinstance(ios_triggers, dict), "trusted iOS CIのトリガー形式が不正です"
+assert set(ios_triggers.keys()) == {"push"}, f"外部PRからtrusted CIを起動しないでください: {sorted(ios_triggers.keys())}"
+assert isinstance(ios_triggers["push"], dict) and ios_triggers["push"].get("branches") == ["main"], (
+    "trusted iOS CIはmainブランチのpushのみにしてください"
+)
+assert "tags" not in ios_triggers["push"], "trusted iOS CIでタグのpushを許可しないでください"
+ios_build_job = ios_workflow["jobs"].get("build-and-test")
+assert isinstance(ios_build_job, dict), "trusted iOS CIに build-and-test ジョブがありません"
+_require_test_steps(ios_build_job, "python3 scripts/tests/test_public_release_contract.py")
+
+assert "ios-owner-pr.yml" in parsed_workflows, "owner PR用ワークフローがありません"
+owner_pr_workflow = parsed_workflows["ios-owner-pr.yml"]
+owner_triggers = _workflow_triggers(owner_pr_workflow)
+assert isinstance(owner_triggers, dict) and set(owner_triggers.keys()) == {"pull_request"}, (
+    "owner PR CIのトリガーは pull_request のみにしてください"
+)
+assert isinstance(owner_triggers["pull_request"], dict) and owner_triggers["pull_request"].get("branches") == ["main"], (
+    "owner PR CIはmain宛PRのみにしてください"
+)
+owner_job = owner_pr_workflow["jobs"].get("owner-check")
+assert isinstance(owner_job, dict), "owner PR CIに owner-check ジョブがありません"
+_require_test_steps(
+    owner_job,
+    "node --test scripts/tests/test_web_countdown.mjs",
+    "node --test scripts/tests/test_web_accessibility_and_milestones.mjs",
+    "python3 scripts/tests/test_widget_only_contract.py",
+    "python3 scripts/tests/test_public_release_contract.py",
+)
+
+owner_if = owner_job.get("if")
+assert isinstance(owner_if, str) and owner_if.strip(), "owner PR CIのジョブif条件がありません"
+expr = re.sub(r"\s+", " ", owner_if.strip())
+if expr.startswith("${{") and expr.endswith("}}"):
+    expr = expr[3:-2].strip()
+clauses = [part.strip() for part in expr.split("&&")]
+required_owner_conditions = {
+    "github.repository == 'kandotrun/baby-countdown'",
+    "github.event.pull_request.head.repo.full_name == github.repository",
+    "github.event.pull_request.user.login == github.repository_owner",
+    "github.actor == github.repository_owner",
+    "github.triggering_actor == github.repository_owner",
+}
+assert sorted(clauses) == sorted(required_owner_conditions), (
+    f"owner PR CIのif条件は必須の5条件をANDで結合してください: {expr}"
+)
 
 print("public release contract: PASS")

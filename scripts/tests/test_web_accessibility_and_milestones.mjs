@@ -1,39 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { runInNewContext } from "node:vm";
-
-const html = readFileSync(new URL("../../web/public/index.html", import.meta.url), "utf8");
-
-function extractInlineScript(sourceHtml) {
-  const lines = sourceHtml.split("\n");
-  const trimmed = lines.map(line => line.trim());
-  const start = trimmed.indexOf("<script>");
-  const end = trimmed.indexOf("</script>");
-  assert.ok(start >= 0 && end > start, "Expected a single inline script block");
-  return lines.slice(start + 1, end).join("\n");
-}
-
-function elementsAt(instant) {
-  const nodes = new Map();
-  const element = id => {
-    if (!nodes.has(id)) nodes.set(id, { style: {}, querySelector: element });
-    return nodes.get(id);
-  };
-  const now = Date.parse(instant);
-  runInNewContext(extractInlineScript(html), {
-    Date: class extends Date {
-      constructor() { super(now); }
-    },
-    Intl,
-    document: { getElementById: element },
-    setInterval() {},
-  });
-  return element;
-}
+import { countdown, html } from "./web_countdown_fixture.mjs";
 
 function renderAt(instant) {
-  const element = elementsAt(instant);
+  const element = countdown(instant).element;
   return id => element(id).className;
 }
 
@@ -66,12 +36,12 @@ test("timeline highlights each milestone and switches to birth on and after the 
 });
 
 test("progress reaches 100% at Tokyo midnight and stays capped past the due date", () => {
-  const before = elementsAt("2027-03-07T14:59:59Z");
+  const before = countdown("2027-03-07T14:59:59Z").element;
   assert.equal(before("pct").textContent, "99%");
   assert.equal(String(before("days").textContent), "1");
 
   for (const [time, days] of [["2027-03-07T15:00:00Z", "0"], ["2027-03-09T15:00:00Z", 2]]) {
-    const view = elementsAt(time);
+    const view = countdown(time).element;
     assert.equal(String(view("days").textContent), String(days));
     assert.equal(view("pct").textContent, "100%");
     assert.equal(view("fill").style.width, "100%");

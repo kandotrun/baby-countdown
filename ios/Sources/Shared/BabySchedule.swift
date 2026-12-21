@@ -34,6 +34,13 @@ public struct BabySchedule: Sendable, Equatable {
         }
     }
 
+    public enum TimelineMilestone: Sendable, Equatable {
+        case firstTrimester
+        case secondTrimester
+        case thirdTrimester
+        case birth
+    }
+
     public struct Snapshot: Sendable, Equatable {
         /// 予定日（startOfDay）
         public let dueDay: Date
@@ -53,6 +60,24 @@ public struct BabySchedule: Sendable, Equatable {
 
         public var isDueToday: Bool { daysRemaining == 0 }
         public var isOverdue: Bool { daysRemaining < 0 }
+        /// 表示用の日数（予定日超過時も負号を出さず正の日数）
+        public var displayDays: Int { abs(daysRemaining) }
+        /// 表示用の日数単位（「日」または予定日超過時の「日目」）
+        public var displayDaysUnit: String { isOverdue ? "日目" : "日" }
+        /// タイムライン上でハイライトする現在の節（基準開始前のみ nil）
+        public var activeMilestone: TimelineMilestone? {
+            if isDueToday || isOverdue {
+                return .birth
+            }
+            if daysRemaining > BabySchedule.gestationDays {
+                return nil
+            }
+            switch trimester {
+            case .first: return .firstTrimester
+            case .second: return .secondTrimester
+            case .third: return .thirdTrimester
+            }
+        }
     }
 
     public func snapshot(at date: Date, calendar: Calendar) -> Snapshot {

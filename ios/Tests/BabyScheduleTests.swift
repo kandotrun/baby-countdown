@@ -95,4 +95,33 @@ final class BabyScheduleTests: XCTestCase {
             XCTAssertEqual(after.trimester, next)
         }
     }
+
+    func testDisplayDaysAndUnitAvoidNegativeOverdueCount() {
+        let schedule = BabySchedule(dueDate: date(2027, 3, 8))
+
+        let beforeDue = schedule.snapshot(at: date(2026, 8, 3), calendar: calendar)
+        XCTAssertEqual(beforeDue.displayDays, 217)
+        XCTAssertEqual(beforeDue.displayDaysUnit, "日")
+
+        let dueToday = schedule.snapshot(at: date(2027, 3, 8), calendar: calendar)
+        XCTAssertEqual(dueToday.displayDays, 0)
+        XCTAssertEqual(dueToday.displayDaysUnit, "日")
+
+        let overdue = schedule.snapshot(at: date(2027, 3, 11), calendar: calendar)
+        XCTAssertEqual(overdue.daysRemaining, -3)
+        XCTAssertEqual(overdue.displayDays, 3)
+        XCTAssertEqual(overdue.displayDaysUnit, "日目")
+    }
+
+    func testActiveMilestoneMatchesWebFromPreGestationThroughOverdue() {
+        let schedule = BabySchedule(dueDate: date(2027, 3, 8))
+
+        XCTAssertNil(schedule.snapshot(at: date(2026, 5, 31, hour: 23, minute: 59, second: 59), calendar: calendar).activeMilestone)
+        XCTAssertEqual(schedule.snapshot(at: date(2026, 6, 1), calendar: calendar).activeMilestone, .firstTrimester)
+        XCTAssertEqual(schedule.snapshot(at: date(2026, 9, 7), calendar: calendar).activeMilestone, .secondTrimester)
+        XCTAssertEqual(schedule.snapshot(at: date(2026, 12, 14), calendar: calendar).activeMilestone, .thirdTrimester)
+        XCTAssertEqual(schedule.snapshot(at: date(2027, 3, 7, hour: 23, minute: 59, second: 59), calendar: calendar).activeMilestone, .thirdTrimester)
+        XCTAssertEqual(schedule.snapshot(at: date(2027, 3, 8), calendar: calendar).activeMilestone, .birth)
+        XCTAssertEqual(schedule.snapshot(at: date(2027, 3, 11), calendar: calendar).activeMilestone, .birth)
+    }
 }

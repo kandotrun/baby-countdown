@@ -33,12 +33,12 @@ private struct HomeSmallView: View {
             ZStack {
                 ProgressRing(progress: entry.snapshot.progress, lineWidth: 7, color: .accentOrange, trackColor: .track)
                 VStack(spacing: 0) {
-                    Text("\(entry.snapshot.daysRemaining)")
+                    Text("\(entry.snapshot.displayDays)")
                         .font(.system(size: 44, weight: .light, design: .serif))
                         .foregroundStyle(Color.ink)
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
-                    Text(entry.snapshot.isOverdue ? "日目" : "日")
+                    Text(entry.snapshot.displayDaysUnit)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.accentOrange)
                 }
@@ -58,12 +58,12 @@ private struct HomeMediumView: View {
             ZStack {
                 ProgressRing(progress: entry.snapshot.progress, lineWidth: 8, color: .accentOrange, trackColor: .track)
                 VStack(spacing: 0) {
-                    Text("\(entry.snapshot.daysRemaining)")
+                    Text("\(entry.snapshot.displayDays)")
                         .font(.system(size: 40, weight: .light, design: .serif))
                         .foregroundStyle(Color.ink)
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
-                    Text(entry.snapshot.isOverdue ? "日目" : "日")
+                    Text(entry.snapshot.displayDaysUnit)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Color.accentOrange)
                 }
@@ -99,10 +99,10 @@ private struct LockCircularView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Text("\(entry.snapshot.daysRemaining)")
+                Text("\(entry.snapshot.displayDays)")
                     .font(.system(size: 26, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                Text("日")
+                Text(entry.snapshot.displayDaysUnit)
                     .font(.system(size: 11, weight: .medium))
             }
         }
@@ -124,11 +124,11 @@ private struct LockInlineView: View {
 
     var body: some View {
         if entry.snapshot.isOverdue {
-            Text("予定日から \(abs(entry.snapshot.daysRemaining)) 日")
+            Text("予定日から \(entry.snapshot.displayDays) 日")
         } else if entry.snapshot.isDueToday {
             Text("今日が予定日です 🍼")
         } else {
-            Text("うまれるまで あと\(entry.snapshot.daysRemaining)日")
+            Text("うまれるまで あと\(entry.snapshot.displayDays)日")
         }
     }
 }
@@ -139,10 +139,10 @@ private struct LockRectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(entry.snapshot.daysRemaining)")
+                Text("\(entry.snapshot.displayDays)")
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                Text(entry.snapshot.isOverdue ? "日目" : "日")
+                Text(entry.snapshot.displayDaysUnit)
                     .font(.system(size: 12, weight: .medium))
             }
             Text("\(entry.snapshot.weeks)週\(entry.snapshot.weekRemainder)日 ・ \(entry.snapshot.trimester.label)")

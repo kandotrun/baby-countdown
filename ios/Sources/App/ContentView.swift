@@ -63,15 +63,15 @@ struct ContentView: View {
         VStack(spacing: 4) {
             if snapshot.isOverdue {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(abs(snapshot.daysRemaining))")
+                    Text("\(snapshot.displayDays)")
                         .font(.system(size: 120, weight: .light, design: .serif))
                         .foregroundStyle(Color.ink)
                         .monospacedDigit()
-                    Text("日目")
+                    Text(snapshot.displayDaysUnit)
                         .font(.system(size: 32, weight: .bold))
                         .foregroundStyle(Color.accentOrange)
                 }
-                Text("予定日をすぎて、今日で \(abs(snapshot.daysRemaining)) 日。")
+                Text("予定日をすぎて、今日で \(snapshot.displayDays) 日。")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.mutedBrown)
             } else if snapshot.isDueToday {
@@ -186,13 +186,13 @@ struct ContentView: View {
             }
             .frame(height: 16)
             HStack {
-                Text("初期").foregroundStyle(snapshot.weeks < 14 && !snapshot.isOverdue ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
+                Text("初期").foregroundStyle(snapshot.activeMilestone == .firstTrimester ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
                 Spacer()
-                Text("中期").foregroundStyle((14..<28).contains(snapshot.weeks) ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
+                Text("中期").foregroundStyle(snapshot.activeMilestone == .secondTrimester ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
                 Spacer()
-                Text("後期").foregroundStyle(snapshot.weeks >= 28 ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
+                Text("後期").foregroundStyle(snapshot.activeMilestone == .thirdTrimester ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
                 Spacer()
-                Text("誕生").foregroundStyle(Color.mutedBrown.opacity(0.5))
+                Text("誕生").foregroundStyle(snapshot.activeMilestone == .birth ? Color.accentOrange : Color.mutedBrown.opacity(0.5))
             }
             .font(.system(size: 11, weight: .bold))
             .tracking(1.5)

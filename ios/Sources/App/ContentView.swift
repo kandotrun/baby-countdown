@@ -50,10 +50,7 @@ struct ContentView: View {
                 .font(.system(size: 11, weight: .bold))
                 .tracking(4.5)
                 .foregroundStyle(Color.mutedBrown.opacity(0.7))
-            let formatted = snapshot.dueDay.formatted(
-                .dateTime.year().month(.defaultDigits).day().weekday(.abbreviated)
-            )
-            Text("予定日 \(formatted)")
+            Text("予定日 \(snapshot.formattedDueDateJST)")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Color.mutedBrown)
         }
@@ -123,9 +120,9 @@ struct ContentView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 14) {
-                statRow("いま何週", "\(snapshot.weeks)週\(snapshot.weekRemainder)日", sub: "\(snapshot.gestationalWeek)週目")
-                statRow("経過", "\(snapshot.elapsedDays)日目", sub: "/ 280日")
-                Text(snapshot.trimester.label)
+                statRow("いま何週", snapshot.weeksDisplayText, sub: snapshot.gestationalWeekSubtext)
+                statRow("経過", snapshot.elapsedDisplayText, sub: snapshot.elapsedSubtext)
+                Text(snapshot.periodDisplayText)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.accentOrange)
                     .padding(.horizontal, 14)
@@ -145,7 +142,7 @@ struct ContentView: View {
         )
     }
 
-    private func statRow(_ key: String, _ value: String, sub: String) -> some View {
+    private func statRow(_ key: String, _ value: String, sub: String?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(key)
                 .font(.system(size: 10, weight: .bold))
@@ -155,9 +152,11 @@ struct ContentView: View {
                 Text(value)
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(Color.ink)
-                Text(sub)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.mutedBrown)
+                if let sub {
+                    Text(sub)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.mutedBrown)
+                }
             }
         }
     }

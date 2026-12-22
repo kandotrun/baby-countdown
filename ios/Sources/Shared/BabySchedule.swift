@@ -13,11 +13,21 @@ public struct BabySchedule: Sendable, Equatable {
         self.dueDate = dueDate
     }
 
+    /// JSTタイムゾーン（Asia/Tokyo、未解決時は UTC+9）
+    public static var jstTimeZone: TimeZone {
+        TimeZone(identifier: "Asia/Tokyo") ?? TimeZone(secondsFromGMT: 9 * 3600) ?? .current
+    }
+
+    /// JSTのグレゴリオ暦カレンダー
+    public static var jstCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = jstTimeZone
+        return calendar
+    }
+
     /// デフォルト予定日: 2027-03-08 (JST)。
     public static var defaultDueDate: Date {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
-        return calendar.date(from: DateComponents(year: 2027, month: 3, day: 8)) ?? .now
+        jstCalendar.date(from: DateComponents(year: 2027, month: 3, day: 8)) ?? .now
     }
 
     public enum Trimester: Sendable, Equatable {
@@ -60,16 +70,78 @@ public struct BabySchedule: Sendable, Equatable {
 
         public var isDueToday: Bool { daysRemaining == 0 }
         public var isOverdue: Bool { daysRemaining < 0 }
+        /// 妊娠基準開始日（予定日の280日前）より前か
+        public var isPreGestation: Bool { daysRemaining > BabySchedule.gestationDays }
         /// 表示用の日数（予定日超過時も負号を出さず正の日数）
         public var displayDays: Int { abs(daysRemaining) }
         /// 表示用の日数単位（「日」または予定日超過時の「日目」）
         public var displayDaysUnit: String { isOverdue ? "日目" : "日" }
+        /// 予定日のJST表示文字列（Web版と同じ "2027.3.8（月）" 形式、端末タイムゾーン・ロケール・暦法に依存しない）
+        public var formattedDueDateJST: String {
+            let components = BabySchedule.jstCalendar.dateComponents(
+                [.year, .month, .day, .weekday],
+                from: dueDay
+            )
+            guard
+                let year = components.year,
+                let month = components.month,
+                let day = components.day,
+                let weekday = components.weekday
+            else {
+                return ""
+            }
+            let weekdays = ["日", "月", "火", "水", "木", "金", "土"]
+            let weekdayLabel = (1...7).contains(weekday) ? weekdays[weekday - 1] : ""
+            return "\(year).\(month).\(day)（\(weekdayLabel)）"
+        }
+        /// Web版と一致する週数表示（基準開始前は "—"、予定日超過は "予定日すぎ"）
+        public var weeksDisplayText: String {
+            if isPreGestation {
+                return "—"
+            }
+            if isOverdue {
+                return "予定日すぎ"
+            }
+            return "\(weeks)週\(weekRemainder)日"
+        }
+        /// 週数の補助表示（「N週目」、基準開始前・予定日超過時は nil）
+        public var gestationalWeekSubtext: String? {
+            (isPreGestation || isOverdue) ? nil : "\(gestationalWeek)週目"
+        }
+        /// Web版と一致する経過日数表示（基準開始前は "—"）
+        public var elapsedDisplayText: String {
+            isPreGestation ? "—" : "\(elapsedDays)日目"
+        }
+        /// 経過日数の分母表示（"/ 280日"、基準開始前・予定日超過時は nil）
+        public var elapsedSubtext: String? {
+            (isPreGestation || isOverdue) ? nil : "/ \(BabySchedule.gestationDays)日"
+        }
+        /// Web版と一致する時期ラベル（基準開始前は "—"、予定日超過は "いつでもどうぞ"）
+        public var periodDisplayText: String {
+            if isPreGestation {
+                return "—"
+            }
+            if isOverdue {
+                return "いつでもどうぞ"
+            }
+            return trimester.label
+        }
+        /// ロック画面横長ウィジェットの要約行
+        public var lockRectangularSummary: String {
+            if isPreGestation {
+                return "— ・ 開始前"
+            }
+            if isOverdue {
+                return "予定日すぎ ・ いつでもどうぞ"
+            }
+            return "\(weeks)週\(weekRemainder)日 ・ \(trimester.label)"
+        }
         /// タイムライン上でハイライトする現在の節（基準開始前のみ nil）
         public var activeMilestone: TimelineMilestone? {
             if isDueToday || isOverdue {
                 return .birth
             }
-            if daysRemaining > BabySchedule.gestationDays {
+            if isPreGestation {
                 return nil
             }
             switch trimester {

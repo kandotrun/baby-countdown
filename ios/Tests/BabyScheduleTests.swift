@@ -124,4 +124,52 @@ final class BabyScheduleTests: XCTestCase {
         XCTAssertEqual(schedule.snapshot(at: date(2027, 3, 8), calendar: calendar).activeMilestone, .birth)
         XCTAssertEqual(schedule.snapshot(at: date(2027, 3, 11), calendar: calendar).activeMilestone, .birth)
     }
+
+    func testFormattedDueDateJSTUsesGregorianJSTFormat() {
+        let schedule = BabySchedule(dueDate: date(2027, 3, 8))
+        let snapshot = schedule.snapshot(at: date(2026, 8, 3), calendar: calendar)
+        XCTAssertEqual(snapshot.formattedDueDateJST, "2027.3.8（月）")
+
+        let sundaySchedule = BabySchedule(dueDate: date(2027, 3, 7))
+        let sundaySnapshot = sundaySchedule.snapshot(at: date(2026, 8, 3), calendar: calendar)
+        XCTAssertEqual(sundaySnapshot.formattedDueDateJST, "2027.3.7（日）")
+    }
+
+    func testDisplayLabelsMatchWebAcrossPreGestationActiveDueAndOverdue() {
+        let schedule = BabySchedule(dueDate: date(2027, 3, 8))
+
+        let pre = schedule.snapshot(at: date(2026, 5, 31, hour: 23, minute: 59, second: 59), calendar: calendar)
+        XCTAssertTrue(pre.isPreGestation)
+        XCTAssertEqual(pre.weeksDisplayText, "—")
+        XCTAssertNil(pre.gestationalWeekSubtext)
+        XCTAssertEqual(pre.elapsedDisplayText, "—")
+        XCTAssertNil(pre.elapsedSubtext)
+        XCTAssertEqual(pre.periodDisplayText, "—")
+        XCTAssertEqual(pre.lockRectangularSummary, "— ・ 開始前")
+
+        let reference = schedule.snapshot(at: date(2026, 8, 3), calendar: calendar)
+        XCTAssertFalse(reference.isPreGestation)
+        XCTAssertEqual(reference.weeksDisplayText, "9週0日")
+        XCTAssertEqual(reference.gestationalWeekSubtext, "10週目")
+        XCTAssertEqual(reference.elapsedDisplayText, "63日目")
+        XCTAssertEqual(reference.elapsedSubtext, "/ 280日")
+        XCTAssertEqual(reference.periodDisplayText, "妊娠初期")
+        XCTAssertEqual(reference.lockRectangularSummary, "9週0日 ・ 妊娠初期")
+
+        let due = schedule.snapshot(at: date(2027, 3, 8), calendar: calendar)
+        XCTAssertEqual(due.weeksDisplayText, "40週0日")
+        XCTAssertEqual(due.gestationalWeekSubtext, "41週目")
+        XCTAssertEqual(due.elapsedDisplayText, "280日目")
+        XCTAssertEqual(due.elapsedSubtext, "/ 280日")
+        XCTAssertEqual(due.periodDisplayText, "妊娠後期")
+
+        let overdue = schedule.snapshot(at: date(2027, 3, 11), calendar: calendar)
+        XCTAssertTrue(overdue.isOverdue)
+        XCTAssertEqual(overdue.weeksDisplayText, "予定日すぎ")
+        XCTAssertNil(overdue.gestationalWeekSubtext)
+        XCTAssertEqual(overdue.elapsedDisplayText, "283日目")
+        XCTAssertNil(overdue.elapsedSubtext)
+        XCTAssertEqual(overdue.periodDisplayText, "いつでもどうぞ")
+        XCTAssertEqual(overdue.lockRectangularSummary, "予定日すぎ ・ いつでもどうぞ")
+    }
 }

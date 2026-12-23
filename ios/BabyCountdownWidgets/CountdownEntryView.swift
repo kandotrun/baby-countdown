@@ -75,10 +75,10 @@ private struct HomeMediumView: View {
                     .font(.system(size: 11, weight: .bold))
                     .tracking(2)
                     .foregroundStyle(Color.mutedBrown.opacity(0.75))
-                Text("\(entry.snapshot.weeks)週\(entry.snapshot.weekRemainder)日")
+                Text(entry.snapshot.weeksDisplayText)
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Color.ink)
-                Text(entry.snapshot.trimester.label)
+                Text(entry.snapshot.periodDisplayText)
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Color.accentOrange)
                     .padding(.horizontal, 10)
@@ -145,7 +145,7 @@ private struct LockRectangularView: View {
                 Text(entry.snapshot.displayDaysUnit)
                     .font(.system(size: 12, weight: .medium))
             }
-            Text("\(entry.snapshot.weeks)週\(entry.snapshot.weekRemainder)日 ・ \(entry.snapshot.trimester.label)")
+            Text(entry.snapshot.lockRectangularSummary)
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
